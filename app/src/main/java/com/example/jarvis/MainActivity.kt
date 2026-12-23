@@ -33,7 +33,8 @@ class MainActivity : Activity() {
 
     private lateinit var ears: Ears
     private lateinit var voice: Voice
-    private val brain = Brain()
+    private val hands = Hands(this)
+    private val brain = Brain(Hands.ACTIONS, hands::act)
     private val background = Executors.newSingleThreadExecutor()
     private var state = State.IDLE
 

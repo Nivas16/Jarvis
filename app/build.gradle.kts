@@ -11,8 +11,18 @@ android {
         applicationId = "com.example.jarvis"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2"
+    }
+    // GitHub keeps one signing key between builds, so new versions install over old ones.
+    val sharedKey = rootProject.file("jarvis.keystore")
+    if (sharedKey.exists()) {
+        signingConfigs.getByName("debug") {
+            storeFile = sharedKey
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

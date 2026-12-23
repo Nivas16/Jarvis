@@ -1,6 +1,6 @@
-# Jarvis - step 1: talk and listen
+# Jarvis
 
-Tap the button, speak, and Jarvis answers aloud.
+Tap the button, speak, and Jarvis answers aloud. It can set alarms and timers, open apps and switch the torch.
 
 ## Run it
 1. Unzip, then in Android Studio choose **File > Open** and pick the `Jarvis` folder. Let the Gradle sync finish.
@@ -13,6 +13,7 @@ Tap the button, speak, and Jarvis answers aloud.
 - `MainActivity.kt` - the screen, and the loop that joins the parts
 - `Ears.kt` - speech to text
 - `Brain.kt` - sends the conversation to Gemini; personality and model name are at the bottom
+- `Hands.kt` - the phone actions
 - `Voice.kt` - text to speech
 
 ## Privacy
