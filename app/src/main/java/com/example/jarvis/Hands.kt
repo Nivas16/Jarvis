@@ -11,7 +11,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** The things Jarvis can do on the phone. */
-class Hands(private val activity: Activity) {
+class Hands(private val activity: Activity, private val phone: Phone) {
 
     /** Does one action and returns a short result for the brain to report. */
     fun act(name: String, args: JSONObject): String = try {
@@ -19,6 +19,7 @@ class Hands(private val activity: Activity) {
             "set_alarm" -> setAlarm(args)
             "set_timer" -> setTimer(args)
             "open_app" -> openApp(args.optString("name"))
+            "call" -> phone.prepare(args.optString("who"))
             "set_torch" -> setTorch(args.optBoolean("on"))
             else -> "Failed: there is no action called $name."
         }
@@ -129,6 +130,17 @@ class Hands(private val activity: Activity) {
                     "name": {"type": "string", "description": "App name as shown on the phone, in English, e.g. YouTube"}
                   },
                   "required": ["name"]
+                }
+              },
+              {
+                "name": "call",
+                "description": "Phone a contact or number. The app itself asks the user to confirm, so use this straight away.",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "who": {"type": "string", "description": "Contact name as the user said it, or a phone number in digits"}
+                  },
+                  "required": ["who"]
                 }
               },
               {

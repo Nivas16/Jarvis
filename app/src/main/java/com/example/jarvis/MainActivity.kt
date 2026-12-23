@@ -33,7 +33,8 @@ class MainActivity : Activity() {
 
     private lateinit var ears: Ears
     private lateinit var voice: Voice
-    private val hands = Hands(this)
+    private val phone = Phone(this)
+    private val hands = Hands(this, phone)
     private val brain = Brain(Hands.ACTIONS, hands::act)
     private val background = Executors.newSingleThreadExecutor()
     private var state = State.IDLE
@@ -51,7 +52,7 @@ class MainActivity : Activity() {
         talkButton = findViewById(R.id.talkButton)
 
         ears = Ears(this, onHeard = ::ask, onFailed = { show("Jarvis", it); setState(State.IDLE) })
-        voice = Voice(this, onFinished = { if (state == State.SPEAKING) setState(State.IDLE) })
+        voice = Voice(this, onFinished = ::onSpoken)
 
         talkButton.setOnClickListener { onTalkTapped() }
         sendButton.setOnClickListener { sendTyped() }
@@ -62,6 +63,13 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.keyButton).setOnClickListener { askForKey() }
 
         if (apiKey.isEmpty()) askForKey()
+    }
+
+    private fun onSpoken() {
+        if (state != State.SPEAKING) return
+        setState(State.IDLE)
+        // Jarvis has just asked "Shall I call...?", so listen for the answer.
+        if (phone.waiting != null) startListening()
     }
 
     private fun onTalkTapped() {
@@ -109,6 +117,15 @@ class MainActivity : Activity() {
     /** The main loop: question in, answer from the brain, answer spoken. */
     private fun ask(question: String) {
         show("You", question)
+        val call = phone.waiting
+        phone.waiting = null
+        if (call != null) {
+            if (Phone.isYes(question, call.name)) {
+                show("Jarvis", phone.dial(call))
+                return setState(State.IDLE)
+            }
+            if (Phone.isNo(question)) return answer("Okay, I won't call.")
+        }
         setState(State.THINKING)
         val key = apiKey
         background.execute {
@@ -119,15 +136,25 @@ class MainActivity : Activity() {
             }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
-                show("Jarvis", reply)
-                if (worked) {
-                    setState(State.SPEAKING)
-                    voice.say(reply)
+                val next = phone.waiting
+                if (worked && next != null) {
+                    answer("Shall I call ${next.name}?", detail = " (${next.number})")
+                } else if (worked) {
+                    answer(reply)
                 } else {
+                    phone.waiting = null
+                    show("Jarvis", reply)
                     setState(State.IDLE)
                 }
             }
         }
+    }
+
+    /** Shows and speaks a reply. [detail] is shown but not read aloud. */
+    private fun answer(text: String, detail: String = "") {
+        show("Jarvis", text + detail)
+        setState(State.SPEAKING)
+        voice.say(text)
     }
 
     private fun askForKey() {
@@ -163,6 +190,7 @@ class MainActivity : Activity() {
         super.onStop()
         ears.cancel()
         voice.stop()
+        phone.waiting = null
         if (state != State.THINKING) setState(State.IDLE)
     }
 

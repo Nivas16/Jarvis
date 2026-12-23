@@ -1,6 +1,6 @@
 # Jarvis
 
-Tap the button, speak, and Jarvis answers aloud. It can set alarms and timers, open apps and switch the torch.
+Tap the button, speak, and Jarvis answers aloud. It can set alarms and timers, open apps, switch the torch, and call contacts after you say yes.
 
 ## Run it
 1. Unzip, then in Android Studio choose **File > Open** and pick the `Jarvis` folder. Let the Gradle sync finish.
@@ -14,10 +14,11 @@ Tap the button, speak, and Jarvis answers aloud. It can set alarms and timers, o
 - `Ears.kt` - speech to text
 - `Brain.kt` - sends the conversation to Gemini; personality and model name are at the bottom
 - `Hands.kt` - the phone actions
+- `Phone.kt` - contacts and calls
 - `Voice.kt` - text to speech
 
 ## Privacy
-Your messages go to Google's Gemini API. The key is stored in the app's private storage on the phone.
+Your messages go to Google's Gemini API. If several contacts match a name, those names are sent too, but not phone numbers from your contacts. The key is stored in the app's private storage on the phone.
 Don't put your key in the code or share it.
 
 ## Build on GitHub
