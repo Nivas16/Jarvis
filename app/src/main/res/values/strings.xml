@@ -8,4 +8,5 @@
     <string name="listening">Listening… tap when done</string>
     <string name="thinking">Thinking…</string>
     <string name="speaking">Speaking… tap to stop</string>
+    <string name="stop_hint">Tap to stop</string>
 </resources>

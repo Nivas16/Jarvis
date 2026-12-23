@@ -7,7 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract.CommonDataKinds.Phone as PhoneTable
 
-/** Finds contacts and places calls. A call only starts after the user says yes. */
+/** Finds contacts, places calls (after a yes) and looks up numbers for messages. */
 class Phone(private val activity: Activity) {
 
     class Call(val name: String, val number: String)
@@ -16,36 +16,43 @@ class Phone(private val activity: Activity) {
     @Volatile
     var waiting: Call? = null
 
-    /** Finds who to call and leaves the call waiting for a yes. It never dials. */
-    fun prepare(who: String): String {
-        waiting = null
-        val missing = PERMISSIONS.filter {
-            activity.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+    /**
+     * Finds one contact or number for the given words. Needs only Contacts permission.
+     * Returns the match, or null with a short message saying why not.
+     */
+    fun locate(who: String): Pair<Call?, String> {
+        if (!has(Manifest.permission.READ_CONTACTS)) {
+            request(arrayOf(Manifest.permission.READ_CONTACTS))
+            return null to "Failed: Contacts permission is needed. The phone is asking now; " +
+                "tell the user to allow it and ask again."
         }
-        if (missing.isNotEmpty()) {
-            activity.runOnUiThread { activity.requestPermissions(missing.toTypedArray(), REQUEST) }
-            return "Failed: Contacts and Phone permission are needed. The phone is asking for them now. " +
-                "Tell the user to allow both and then ask again."
-        }
-
-        // A spoken number such as "98765 43210".
-        if (who.none { it.isLetter() }) {
+        // A spoken or typed number, such as "98765 43210".
+        if (who.any { it.isDigit() } && who.none { it.isLetter() }) {
             val number = who.filter { it.isDigit() || it == '+' }
-            if (number.length < 3) return "Failed: that is not a phone number."
-            waiting = Call(number, number)
-            return ASKING
+            if (number.length < 3) return null to "Failed: that is not a phone number."
+            return Call(who.trim(), number) to ""
         }
-
         val contacts = readContacts()
         val names = matches(who, contacts.map { it.name }.distinct())
         return when (names.size) {
-            0 -> "Failed: no contact is called $who."
-            1 -> {
-                waiting = contacts.first { it.name == names[0] }
-                ASKING
-            }
-            else -> "Not calling yet. Several contacts match: ${names.take(5).joinToString()}. Ask which one."
+            0 -> null to "Failed: no contact is called $who."
+            1 -> contacts.first { it.name == names[0] } to ""
+            else -> null to "Several contacts match: ${names.take(5).joinToString()}. Ask which one."
         }
+    }
+
+    /** Finds who to call and leaves the call waiting for a yes. It never dials. */
+    fun prepare(who: String): String {
+        waiting = null
+        if (!has(Manifest.permission.CALL_PHONE)) {
+            request(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE))
+            return "Failed: Contacts and Phone permission are needed. The phone is asking now; " +
+                "tell the user to allow both and ask again."
+        }
+        val (call, problem) = locate(who)
+        if (call == null) return problem
+        waiting = call
+        return "Not calling yet. The app is asking the user to confirm."
     }
 
     /** Dials. Only call this after [isYes]. */
@@ -55,6 +62,12 @@ class Phone(private val activity: Activity) {
     } catch (e: RuntimeException) {
         "I couldn't start the call."
     }
+
+    private fun has(permission: String) =
+        activity.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+    private fun request(permissions: Array<String>) =
+        activity.runOnUiThread { activity.requestPermissions(permissions, REQUEST) }
 
     /** All contacts that have a number, each person's preferred or mobile number first. */
     private fun readContacts(): List<Call> {
@@ -80,9 +93,6 @@ class Phone(private val activity: Activity) {
 
     companion object {
         private const val REQUEST = 2
-        private const val ASKING = "Not calling yet. The app is asking the user to confirm."
-        private val PERMISSIONS =
-            listOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE)
 
         private val YES = setOf("yes", "yeah", "yep", "yup", "sure", "ok", "okay", "haan", "han", "ha", "ji", "हाँ", "हां", "जी")
         private val FILLER = setOf("please", "go", "ahead", "do", "it", "call", "now", "him", "her", "them", "jarvis", "करो", "karo")

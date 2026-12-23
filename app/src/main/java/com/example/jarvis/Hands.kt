@@ -6,6 +6,7 @@ import android.content.Intent
 import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.net.Uri
 import android.provider.AlarmClock
 import org.json.JSONArray
 import org.json.JSONObject
@@ -20,6 +21,7 @@ class Hands(private val activity: Activity, private val phone: Phone) {
             "set_timer" -> setTimer(args)
             "open_app" -> openApp(args.optString("name"))
             "call" -> phone.prepare(args.optString("who"))
+            "send_whatsapp" -> sendWhatsApp(args)
             "set_torch" -> setTorch(args.optBoolean("on"))
             else -> "Failed: there is no action called $name."
         }
@@ -30,6 +32,28 @@ class Hands(private val activity: Activity, private val phone: Phone) {
     } catch (e: CameraAccessException) {
         "Failed: the torch is in use by another app."
     }
+
+    private fun sendWhatsApp(args: JSONObject): String {
+        val who = args.optString("who")
+        val message = args.optString("message")
+        if (who.isBlank()) return "Failed: who is the message for?"
+        val (contact, problem) = phone.locate(who)
+        if (contact == null) return problem.ifBlank { "Failed: I couldn't find that contact." }
+        val number = toWhatsAppNumber(contact.number)
+            ?: return "Failed: ${contact.name} has no number I can use for WhatsApp."
+        val whatsApp = whatsAppPackage() ?: return "Failed: WhatsApp is not installed."
+        // Opens the chat with the text already in the box. The user taps send.
+        val link = Uri.parse("https://wa.me/$number?text=" + Uri.encode(message))
+        activity.startActivity(Intent(Intent.ACTION_VIEW, link).setPackage(whatsApp))
+        return "Opened the WhatsApp chat with ${contact.name} and typed the message. " +
+            "Tell the user it is ready to send with one tap."
+    }
+
+    /** com.whatsapp, or WhatsApp Business, whichever is installed. */
+    private fun whatsAppPackage(): String? =
+        listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull {
+            activity.packageManager.getLaunchIntentForPackage(it) != null
+        }
 
     private fun setAlarm(args: JSONObject): String {
         val hour = args.optInt("hour", -1)
@@ -81,6 +105,21 @@ class Hands(private val activity: Activity, private val phone: Phone) {
     }
 
     companion object {
+        // Change this to your country's dialing code. 91 is India.
+        const val DEFAULT_COUNTRY_CODE = "91"
+
+        /** Turns a stored number into the digits WhatsApp needs: a country code and no symbols. */
+        fun toWhatsAppNumber(raw: String, countryCode: String = DEFAULT_COUNTRY_CODE): String? {
+            val hadPlus = raw.trim().startsWith("+")
+            var digits = raw.filter { it.isDigit() }
+            if (digits.startsWith("00")) digits = digits.drop(2)
+            if (!hadPlus) when {
+                digits.length == 10 -> digits = countryCode + digits
+                digits.length == 11 && digits.startsWith("0") -> digits = countryCode + digits.drop(1)
+            }
+            return digits.ifEmpty { null }
+        }
+
         /** Finds an app by name, ignoring case and spaces: exact, then starts with, then contains. */
         fun bestMatch(wanted: String, labels: List<String>): Int {
             fun clean(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
@@ -141,6 +180,18 @@ class Hands(private val activity: Activity, private val phone: Phone) {
                     "who": {"type": "string", "description": "Contact name as the user said it, or a phone number in digits"}
                   },
                   "required": ["who"]
+                }
+              },
+              {
+                "name": "send_whatsapp",
+                "description": "Open a WhatsApp chat with a contact and type a message into it, ready for the user to send. Use the user's own words as the message.",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "who": {"type": "string", "description": "Contact name as the user said it, or a phone number"},
+                    "message": {"type": "string", "description": "The message text to type in"}
+                  },
+                  "required": ["who", "message"]
                 }
               },
               {

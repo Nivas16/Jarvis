@@ -12,7 +12,7 @@ import java.util.Locale
 class Ears(
     context: Context,
     private val onHeard: (String) -> Unit,
-    private val onFailed: (String) -> Unit,
+    private val onFailed: (message: String, fatal: Boolean) -> Unit,
 ) : RecognitionListener {
 
     private val recognizer: SpeechRecognizer? =
@@ -42,11 +42,18 @@ class Ears(
     override fun onResults(results: Bundle?) {
         val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
             ?.firstOrNull().orEmpty()
-        if (text.isBlank()) onFailed("I didn't catch that.") else onHeard(text)
+        if (text.isBlank()) onFailed("I didn't catch that.", false) else onHeard(text)
     }
 
-    override fun onError(error: Int) = onFailed(
-        when (error) {
+    override fun onError(error: Int) {
+        // Silence and a busy recognizer are normal in a hands-free chat; keep listening.
+        val fatal = when (error) {
+            SpeechRecognizer.ERROR_NO_MATCH,
+            SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
+            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> false
+            else -> true
+        }
+        val message = when (error) {
             SpeechRecognizer.ERROR_NO_MATCH,
             SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "I didn't catch that."
             SpeechRecognizer.ERROR_NETWORK,
@@ -54,7 +61,8 @@ class Ears(
             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission is missing."
             else -> "Speech recognition failed (code $error)."
         }
-    )
+        onFailed(message, fatal)
+    }
 
     override fun onReadyForSpeech(params: Bundle?) = Unit
     override fun onBeginningOfSpeech() = Unit

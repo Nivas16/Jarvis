@@ -38,6 +38,8 @@ class MainActivity : Activity() {
     private val brain = Brain(Hands.ACTIONS, hands::act)
     private val background = Executors.newSingleThreadExecutor()
     private var state = State.IDLE
+    private var conversation = false   // hands-free: keep listening between turns
+    private var silences = 0
 
     private val prefs by lazy { getSharedPreferences("jarvis", Context.MODE_PRIVATE) }
     private val apiKey get() = prefs.getString("api_key", "").orEmpty()
@@ -51,7 +53,7 @@ class MainActivity : Activity() {
         sendButton = findViewById(R.id.sendButton)
         talkButton = findViewById(R.id.talkButton)
 
-        ears = Ears(this, onHeard = ::ask, onFailed = { show("Jarvis", it); setState(State.IDLE) })
+        ears = Ears(this, onHeard = ::ask, onFailed = ::onHearingFailed)
         voice = Voice(this, onFinished = ::onSpoken)
 
         talkButton.setOnClickListener { onTalkTapped() }
@@ -68,21 +70,52 @@ class MainActivity : Activity() {
     private fun onSpoken() {
         if (state != State.SPEAKING) return
         setState(State.IDLE)
-        // Jarvis has just asked "Shall I call...?", so listen for the answer.
-        if (phone.waiting != null) startListening()
+        // Keep going hands-free, or listen for a yes/no after "Shall I call...?".
+        if (conversation || phone.waiting != null) listenSoon()
     }
 
+    /** The big button starts a hands-free conversation, and stops it. */
     private fun onTalkTapped() {
-        when (state) {
-            State.IDLE -> startListening()
-            State.LISTENING -> ears.finish()
-            State.THINKING -> Unit
-            State.SPEAKING -> { voice.stop(); setState(State.IDLE) }
+        if (conversation) return stopConversation()
+        conversation = true
+        silences = 0
+        startListening()
+    }
+
+    private fun stopConversation() {
+        conversation = false
+        ears.cancel()
+        voice.stop()
+        phone.waiting = null
+        setState(State.IDLE)
+    }
+
+    /** Listen again after a short pause, so the mic is free and the voice has stopped. */
+    private fun listenSoon() {
+        talkButton.postDelayed({
+            if (conversation && !isDestroyed && state == State.IDLE) startListening()
+        }, LISTEN_DELAY_MS)
+    }
+
+    /** A silence or a recognizer error. In a conversation, short silences don't end it. */
+    private fun onHearingFailed(message: String, fatal: Boolean) {
+        if (conversation && !fatal) {
+            silences++
+            if (silences >= MAX_SILENCES) {
+                show("Jarvis", "I'll stop listening. Tap the button when you need me.")
+                return stopConversation()
+            }
+            setState(State.IDLE)
+            return listenSoon()
         }
+        if (conversation) conversation = false
+        show("Jarvis", message)
+        setState(State.IDLE)
     }
 
     private fun startListening() {
-        if (apiKey.isEmpty()) return askForKey()
+        if (state == State.LISTENING) return
+        if (apiKey.isEmpty()) { conversation = false; return askForKey() }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC_REQUEST)
             return
@@ -90,7 +123,9 @@ class MainActivity : Activity() {
         if (ears.start()) {
             setState(State.LISTENING)
         } else {
+            conversation = false
             show("Jarvis", "This phone has no speech recognition service. You can still type to me.")
+            setState(State.IDLE)
         }
     }
 
@@ -100,7 +135,9 @@ class MainActivity : Activity() {
         if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
             startListening()
         } else {
+            conversation = false
             show("Jarvis", "I need the microphone to hear you. Allow it in the app's settings, or type instead.")
+            setState(State.IDLE)
         }
     }
 
@@ -117,6 +154,11 @@ class MainActivity : Activity() {
     /** The main loop: question in, answer from the brain, answer spoken. */
     private fun ask(question: String) {
         show("You", question)
+        silences = 0
+        if (conversation && isStopPhrase(question)) {
+            conversation = false
+            return answer("Okay, I've stopped listening.")
+        }
         val call = phone.waiting
         phone.waiting = null
         if (call != null) {
@@ -181,13 +223,19 @@ class MainActivity : Activity() {
 
     private fun setState(new: State) {
         state = new
-        talkButton.setText(new.label)
-        talkButton.isEnabled = new != State.THINKING
+        talkButton.text = when {
+            conversation && new == State.LISTENING -> getString(new.label)
+            conversation -> getString(R.string.stop_hint)
+            else -> getString(new.label)
+        }
+        // Stay tappable in a conversation so the button can always stop it.
+        talkButton.isEnabled = conversation || new != State.THINKING
         sendButton.isEnabled = new != State.THINKING
     }
 
     override fun onStop() {
         super.onStop()
+        conversation = false
         ears.cancel()
         voice.stop()
         phone.waiting = null
@@ -203,5 +251,15 @@ class MainActivity : Activity() {
 
     private companion object {
         const val MIC_REQUEST = 1
+        const val LISTEN_DELAY_MS = 350L
+        const val MAX_SILENCES = 3
+
+        private val STOP_PHRASES = setOf(
+            "stop", "stop listening", "stop it", "goodbye", "good bye", "bye",
+            "that's all", "thats all", "that is all", "bas", "bas karo", "ruko", "band karo"
+        )
+
+        fun isStopPhrase(text: String): Boolean =
+            text.trim().lowercase().trimEnd('.', '!', '?', '।') in STOP_PHRASES
     }
 }

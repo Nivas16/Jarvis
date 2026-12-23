@@ -11,8 +11,8 @@ android {
         applicationId = "com.example.jarvis"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3"
+        versionCode = 5
+        versionName = "0.5"
     }
     // GitHub keeps one signing key between builds, so new versions install over old ones.
     val sharedKey = rootProject.file("jarvis.keystore")

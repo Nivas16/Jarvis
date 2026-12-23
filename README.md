@@ -1,6 +1,6 @@
 # Jarvis
 
-Tap the button, speak, and Jarvis answers aloud. It can set alarms and timers, open apps, switch the torch, and call contacts after you say yes.
+Tap the button once to start a hands-free conversation: speak, and Jarvis answers aloud, then listens again on its own. Tap again, or say "stop", to end it. It can set alarms and timers, open apps, switch the torch, and call contacts after you say yes, and open a WhatsApp chat with your message typed in.
 
 ## Run it
 1. Unzip, then in Android Studio choose **File > Open** and pick the `Jarvis` folder. Let the Gradle sync finish.
