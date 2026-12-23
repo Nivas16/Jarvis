@@ -1,6 +1,11 @@
 # Jarvis
 
-Tap the button once to start a hands-free conversation: speak, and Jarvis answers aloud, then listens again on its own. Tap again, or say "stop", to end it. It can set alarms and timers, open apps, switch the torch, and call contacts after you say yes, and open a WhatsApp chat with your message typed in.
+Tap the button once to start a hands-free conversation: speak, and Jarvis answers aloud, then listens again on its own. Tap again, or say "stop", to end it. It can set alarms and timers, open apps, switch the torch, and call contacts after you say yes, and open a WhatsApp chat with your message typed in, and listen in the background for "Hey Jarvis".
+
+## Hey Jarvis (background)
+Turn on **Hey Jarvis** at the top of the screen. Allow the microphone, notifications and "Display over other apps".
+A permanent notification shows while it listens. Say "Hey Jarvis" from any app and it opens and starts a conversation.
+This keeps the microphone on, so it uses more battery. On Xiaomi, Oppo, Vivo and similar phones, also allow Autostart and set the battery setting to No restrictions, or the phone will kill it.
 
 ## Run it
 1. Unzip, then in Android Studio choose **File > Open** and pick the `Jarvis` folder. Let the Gradle sync finish.

@@ -21,6 +21,14 @@
             android:textSize="22sp" />
 
         <Button
+            android:id="@+id/wakeButton"
+            style="@android:style/Widget.Material.Button.Borderless.Colored"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/wake_off"
+            android:textAllCaps="false" />
+
+        <Button
             android:id="@+id/keyButton"
             style="@android:style/Widget.Material.Button.Borderless.Colored"
             android:layout_width="wrap_content"

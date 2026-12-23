@@ -4,7 +4,11 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
@@ -30,6 +34,7 @@ class MainActivity : Activity() {
     private lateinit var input: EditText
     private lateinit var sendButton: Button
     private lateinit var talkButton: Button
+    private lateinit var wakeButton: Button
 
     private lateinit var ears: Ears
     private lateinit var voice: Voice
@@ -52,6 +57,7 @@ class MainActivity : Activity() {
         input = findViewById(R.id.input)
         sendButton = findViewById(R.id.sendButton)
         talkButton = findViewById(R.id.talkButton)
+        wakeButton = findViewById(R.id.wakeButton)
 
         ears = Ears(this, onHeard = ::ask, onFailed = ::onHearingFailed)
         voice = Voice(this, onFinished = ::onSpoken)
@@ -63,6 +69,9 @@ class MainActivity : Activity() {
             action == EditorInfo.IME_ACTION_SEND
         }
         findViewById<View>(R.id.keyButton).setOnClickListener { askForKey() }
+        wakeButton.setOnClickListener { toggleWake() }
+        updateWakeButton()
+        handleWake(intent)
 
         if (apiKey.isEmpty()) askForKey()
     }
@@ -77,9 +86,87 @@ class MainActivity : Activity() {
     /** The big button starts a hands-free conversation, and stops it. */
     private fun onTalkTapped() {
         if (conversation) return stopConversation()
+        startConversation()
+    }
+
+    private fun startConversation() {
+        if (conversation) return
         conversation = true
         silences = 0
         startListening()
+    }
+
+    // ---- "Hey Jarvis" background listening ----
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleWake(intent)
+    }
+
+    /** The wake service launched us: start a conversation at once. */
+    private fun handleWake(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_WAKE, false) == true) {
+            intent.removeExtra(EXTRA_WAKE)
+            startConversation()
+        }
+    }
+
+    private fun wakeEnabled() = prefs.getBoolean("wake_on", false)
+
+    private fun updateWakeButton() {
+        wakeButton.setText(if (wakeEnabled()) R.string.wake_on else R.string.wake_off)
+    }
+
+    private fun toggleWake() {
+        if (wakeEnabled()) {
+            setWake(false)
+            stopService(Intent(this, WakeService::class.java))
+            return
+        }
+        val needed = buildList {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+                add(Manifest.permission.RECORD_AUDIO)
+            if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED
+            ) add("android.permission.POST_NOTIFICATIONS")
+        }
+        if (needed.isNotEmpty()) return requestPermissions(needed.toTypedArray(), WAKE_REQUEST)
+        enableWake()
+    }
+
+    private fun enableWake() {
+        setWake(true)
+        startForegroundService(Intent(this, WakeService::class.java))
+        // Needed so Jarvis can pop up over whatever app you are in when it hears you.
+        if (!Settings.canDrawOverlays(this)) askForOverlay()
+    }
+
+    private fun setWake(on: Boolean) {
+        prefs.edit().putBoolean("wake_on", on).apply()
+        updateWakeButton()
+    }
+
+    private fun askForOverlay() {
+        AlertDialog.Builder(this)
+            .setTitle("One more permission")
+            .setMessage("To answer you while you are in another app, Jarvis needs \"Display over other apps\". Open that setting now?")
+            .setPositiveButton("Open") { _, _ ->
+                startActivity(
+                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+                )
+            }
+            .setNegativeButton("Later", null)
+            .show()
+    }
+
+    private fun tellWakeService(action: String) {
+        if (!wakeEnabled()) return
+        try {
+            startService(Intent(this, WakeService::class.java).setAction(action))
+        } catch (e: IllegalStateException) {
+            // The service may not be running yet; ignore.
+        }
     }
 
     private fun stopConversation() {
@@ -131,6 +218,14 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
+        if (code == WAKE_REQUEST) {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                enableWake()
+            } else {
+                show("Jarvis", "I need the microphone to listen for \"Hey Jarvis\".")
+            }
+            return
+        }
         if (code != MIC_REQUEST) return
         if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
             startListening()
@@ -233,6 +328,12 @@ class MainActivity : Activity() {
         sendButton.isEnabled = new != State.THINKING
     }
 
+    override fun onResume() {
+        super.onResume()
+        // While the app is on screen, the background service should not also hold the mic.
+        tellWakeService(WakeService.ACTION_PAUSE)
+    }
+
     override fun onStop() {
         super.onStop()
         conversation = false
@@ -240,6 +341,7 @@ class MainActivity : Activity() {
         voice.stop()
         phone.waiting = null
         if (state != State.THINKING) setState(State.IDLE)
+        tellWakeService(WakeService.ACTION_RESUME)
     }
 
     override fun onDestroy() {
@@ -249,8 +351,10 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    private companion object {
+    companion object {
+        const val EXTRA_WAKE = "start_talking"
         const val MIC_REQUEST = 1
+        const val WAKE_REQUEST = 3
         const val LISTEN_DELAY_MS = 350L
         const val MAX_SILENCES = 3
 

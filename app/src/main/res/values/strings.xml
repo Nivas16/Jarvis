@@ -9,4 +9,6 @@
     <string name="thinking">Thinking…</string>
     <string name="speaking">Speaking… tap to stop</string>
     <string name="stop_hint">Tap to stop</string>
+    <string name="wake_on">Hey Jarvis: On</string>
+    <string name="wake_off">Hey Jarvis: Off</string>
 </resources>
