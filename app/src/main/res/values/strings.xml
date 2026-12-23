@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Jarvis</string>
+    <string name="set_key">API key</string>
+    <string name="type_hint">Or type a message</string>
+    <string name="send">Send</string>
+    <string name="tap_to_talk">Tap to talk</string>
+    <string name="listening">Listening… tap when done</string>
+    <string name="thinking">Thinking…</string>
+    <string name="speaking">Speaking… tap to stop</string>
+</resources>
