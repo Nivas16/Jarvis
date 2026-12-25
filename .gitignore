@@ -5,3 +5,4 @@ local.properties
 *.iml
 .kotlin/
 jarvis.keystore
+app/src/main/assets/model-en-us/

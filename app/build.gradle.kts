@@ -11,8 +11,8 @@ android {
         applicationId = "com.example.jarvis"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.6"
+        versionCode = 7
+        versionName = "0.7"
     }
     // GitHub keeps one signing key between builds, so new versions install over old ones.
     val sharedKey = rootProject.file("jarvis.keystore")
@@ -34,4 +34,10 @@ kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
+}
+
+dependencies {
+    // Offline speech recognition for the "Hey Jarvis" wake word.
+    implementation("com.alphacephei:vosk-android:0.3.75")
+    implementation("net.java.dev.jna:jna:5.13.0@aar")
 }

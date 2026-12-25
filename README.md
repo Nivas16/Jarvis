@@ -3,9 +3,14 @@
 Tap the button once to start a hands-free conversation: speak, and Jarvis answers aloud, then listens again on its own. Tap again, or say "stop", to end it. It can set alarms and timers, open apps, switch the torch, and call contacts after you say yes, and open a WhatsApp chat with your message typed in, and listen in the background for "Hey Jarvis".
 
 ## Hey Jarvis (background)
+The wake word runs fully offline with the Vosk engine, so it keeps working while you are in other apps.
+The GitHub build downloads the speech model automatically, so the app is about 40 MB larger.
+
 Turn on **Hey Jarvis** at the top of the screen. Allow the microphone, notifications and "Display over other apps".
 A permanent notification shows while it listens. Say "Hey Jarvis" from any app and it opens and starts a conversation.
 This keeps the microphone on, so it uses more battery. On Xiaomi, Oppo, Vivo and similar phones, also allow Autostart and set the battery setting to No restrictions, or the phone will kill it.
+
+To open the project in Android Studio and run it yourself, download vosk-model-small-en-us-0.15 from alphacephei.com/vosk/models and unzip it to app/src/main/assets/model-en-us.
 
 ## Run it
 1. Unzip, then in Android Studio choose **File > Open** and pick the `Jarvis` folder. Let the Gradle sync finish.

@@ -138,6 +138,8 @@ class MainActivity : Activity() {
     private fun enableWake() {
         setWake(true)
         startForegroundService(Intent(this, WakeService::class.java))
+        // The app is on screen now, so hold the background mic until we leave (onStop resumes it).
+        tellWakeService(WakeService.ACTION_PAUSE)
         // Needed so Jarvis can pop up over whatever app you are in when it hears you.
         if (!Settings.canDrawOverlays(this)) askForOverlay()
     }
